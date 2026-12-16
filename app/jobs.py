@@ -292,13 +292,13 @@ def _market_hours_prices() -> None:
 
 def schedule() -> None:
     sch = BlockingScheduler(timezone=NPT, job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 300})
-    sch.add_job(_market_hours_prices, CronTrigger(minute="*/2", hour="10-15", day_of_week="sun-fri", timezone=NPT), id="prices")
+    sch.add_job(_market_hours_prices, CronTrigger(minute="*/2", hour="10-15", day_of_week="sun,mon-fri", timezone=NPT), id="prices")
     sch.add_job(job_issues, CronTrigger(minute="5,35", hour="7-21", timezone=NPT), id="issues")
     sch.add_job(job_announcements, CronTrigger(minute="10,40", hour="7-21", timezone=NPT), id="announcements")
     sch.add_job(job_news, CronTrigger(minute="15,45", hour="6-22", timezone=NPT), id="news")
-    sch.add_job(job_prices, CronTrigger(hour=15, minute=20, day_of_week="sun-fri", timezone=NPT), id="eod-prices")
-    sch.add_job(job_eod, CronTrigger(hour=15, minute=35, day_of_week="sun-fri", timezone=NPT), id="eod")
-    sch.add_job(job_digest, CronTrigger(hour=16, minute=0, day_of_week="sun-fri", timezone=NPT), id="digest")
+    sch.add_job(job_prices, CronTrigger(hour=15, minute=20, day_of_week="sun,mon-fri", timezone=NPT), id="eod-prices")
+    sch.add_job(job_eod, CronTrigger(hour=15, minute=35, day_of_week="sun,mon-fri", timezone=NPT), id="eod")
+    sch.add_job(job_digest, CronTrigger(hour=16, minute=0, day_of_week="sun,mon-fri", timezone=NPT), id="digest")
     sch.add_job(job_weekly, CronTrigger(hour=9, minute=0, day_of_week="sat", timezone=NPT), id="weekly")
     log.info("scheduler started (NPT): %s", [j.id for j in sch.get_jobs()])
     sch.start()
