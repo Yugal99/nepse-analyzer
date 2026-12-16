@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ site_title }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">{{ site_title }}</a>
+  {% set p = request.url.path %}
+  <nav>
+    <a href="/" class="{{ 'active' if p == '/' }}">Dashboard</a>
+    <a href="/signals" class="{{ 'active' if p.startswith('/signals') }}">Signals</a>
+    <a href="/portfolio" class="{{ 'active' if p.startswith('/portfolio') }}">Portfolio</a>
+    <a href="/watchlist" class="{{ 'active' if p.startswith('/watchlist') }}">Watchlist</a>
+    <a href="/events" class="{{ 'active' if p.startswith('/events') }}">IPO &amp; Events</a>
+    <a href="/news" class="{{ 'active' if p.startswith('/news') }}">News</a>
+    <a href="/health" class="{{ 'active' if p.startswith('/health') }}">Health</a>
+  </nav>
+  <div class="search">
+    <input type="search" name="q" placeholder="Search symbol or company…" autocomplete="off"
+           hx-get="/search" hx-trigger="input changed delay:250ms, search" hx-target="#search-results">
+    <div id="search-results"></div>
+  </div>
+</header>
+<main>
+  {% block content %}{% endblock %}
+  <p class="disclaimer">Signals are rule-based decision aids computed from public end-of-day data. They are not financial advice; past backtest results do not guarantee future returns. Verify announcements at the source.</p>
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

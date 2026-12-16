@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sym %}
+{% block content %}
+<h1>Portfolio</h1>
+<p class="sub">WACC cost basis (MeroShare convention). Unrealized P&amp;L assumes selling at last close after broker commission, SEBON fee and DP charge, before capital-gains tax.</p>
+{% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+
+<div class="grid g4">
+  <div class="card stat"><div class="label">Market value</div><div class="value">{{ summary.market_value|money }}</div><div class="delta muted">{{ summary.holdings }} holdings</div></div>
+  <div class="card stat"><div class="label">Invested (cost)</div><div class="value">{{ summary.invested|money }}</div></div>
+  <div class="card stat"><div class="label">Unrealized</div><div class="value {{ 'up' if summary.unrealized >= 0 else 'down' }}">{{ summary.unrealized|money }}</div><div class="delta">{{ summary.unrealized_pct|pct }}</div></div>
+  <div class="card stat"><div class="label">Realized (after CGT)</div><div class="value {{ 'up' if summary.realized >= 0 else 'down' }}">{{ summary.realized|money }}</div><div class="delta muted">CGT paid {{ summary.tax_paid|money }} · dividends {{ summary.dividends|money }}</div></div>
+</div>
+
+{% if suggestions %}
+<div class="card" style="margin-top:16px;border-color:#54aeff;">
+  <h2>Bonus shares to confirm</h2>
+  <table>{% for sg in suggestions %}{% set e = sg.event %}
+    <tr><td>{{ sym(e.symbol) }}</td><td>{{ e.title }}<div class="note">You held {{ sg.qty|num(0) }} on book closure → <b>{{ sg.entitlement|num(0) }}</b> bonus shares @ Rs 100 cost basis</div></td>
+      <td style="white-space:nowrap;">
+        <form class="inline" method="post" action="/portfolio/bonus/{{ e.id }}"><input type="hidden" name="action" value="apply"><button>Add</button></form>
+        <form class="inline" method="post" action="/portfolio/bonus/{{ e.id }}"><input type="hidden" name="action" value="dismiss"><button class="ghost">Dismiss</button></form></td></tr>
+  {% endfor %}</table>
+</div>
+{% endif %}
+
+{% if needs_price %}
+<div class="card" style="margin-top:16px;border-color:#d4a72c;">
+  <h2 class="warn">{{ needs_price|length }} imported trade(s) need a price</h2>
+  <table>{% for t in needs_price[:20] %}
+    <tr><td>{{ t.date }}</td><td>{{ sym(t.symbol) }}</td><td>{{ t.type }}</td><td class="n">{{ t.quantity|num(0) }}</td>
+      <td><form class="inline" method="post" action="/portfolio/txn/{{ t.id }}/price"><input type="number" step="0.01" name="price" required placeholder="price/share"> <button>Save</button></form></td></tr>
+  {% endfor %}</table>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:16px;">
+  <h2>Holdings</h2>
+  <div class="tbl-wrap"><table>
+    <tr><th>Scrip</th><th class="n">Qty</th><th class="n">WACC</th><th class="n">Cost</th><th class="n">LTP</th><th class="n">Value</th><th class="n">Unrealized</th><th class="n">%</th><th>Since</th><th>Signal</th></tr>
+    {% for p in held %}{% set g = sig_map.get(p.symbol) %}
+    <tr><td>{{ sym(p.symbol) }}{% if p.missing_price %} <span class="warn" title="Some buys have no price">⚠</span>{% endif %}</td>
+      <td class="n">{{ p.quantity|num(0) }}</td><td class="n">{{ p.wacc|money }}</td><td class="n">{{ p.total_cost|money }}</td>
+      <td class="n">{{ p.ltp|money }}</td><td class="n">{{ p.market_value|money }}</td>
+      <td class="n {{ 'up' if (p.unrealized or 0) >= 0 else 'down' }}">{{ p.unrealized|money }}</td>
+      <td class="n {{ 'up' if (p.unrealized_pct or 0) >= 0 else 'down' }}">{{ p.unrealized_pct|pct }}</td>
+      <td>{{ p.first_acquired }}</td>
+      <td>{% if g %}<span class="pill {{ g.action }}">{{ g.action }}</span> {{ g.score|num(0) }}{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="10" class="muted">No holdings yet — add a transaction or import a CSV below.</td></tr>{% endfor %}
+  </table></div>
+  {% if by_sector %}
+  <h2 style="margin-top:14px;">Allocation by sector</h2>
+  {% set total = by_sector|sum(attribute=1) %}
+  <table>{% for name, v in by_sector %}<tr><td style="width:200px;">{{ name }}</td><td><div class="bar" style="width:{{ (v / total * 100) if total else 0 }}%;"></div></td><td class="n" style="width:80px;">{{ '%.1f'|format(v / total * 100 if total else 0) }}%</td></tr>{% endfor %}</table>
+  {% endif %}
+</div>
+
+<div class="grid g2" style="margin-top:16px;">
+  <div class="card">
+    <h2>Add transaction</h2>
+    <form class="row" method="post" action="/portfolio/txn">
+      <label>Date<input type="date" name="date" value="{{ today }}" required></label>
+      <label>Symbol<input name="symbol" required placeholder="NABIL" size="8"></label>
+      <label>Type<select name="type">{% for t in types %}<option {{ 'selected' if t == 'BUY' }}>{{ t }}</option>{% endfor %}</select></label>
+      <label>Quantity<input type="number" step="1" min="1" name="quantity" required></label>
+      <label>Price / share<input type="number" step="0.01" name="price" placeholder="IPO/bonus: 100"></label>
+      <label>Note<input name="note" size="12"></label>
+      <button>Add</button>
+    </form>
+    <p class="note">Fees for BUY/SELL are calculated automatically from current NEPSE commission slabs (edit <code>app/portfolio/costs.py</code> if rates change).</p>
+  </div>
+  <div class="card">
+    <h2>Import CSV</h2>
+    <form class="row" method="post" action="/portfolio/import" enctype="multipart/form-data">
+      <input type="file" name="file" accept=".csv" required><button>Import</button>
+    </form>
+    <p class="note">Generic format: <code>date,symbol,type,quantity,price</code> (ISO dates). Or upload MeroShare's
+      “My Transaction History” CSV export — it has no prices, so you'll be asked to fill in buy/sell prices.</p>
+    <h2 style="margin-top:14px;">Record cash dividend</h2>
+    <form class="row" method="post" action="/portfolio/dividend">
+      <label>Date<input type="date" name="date" value="{{ today }}" required></label>
+      <label>Symbol<input name="symbol" required size="8"></label>
+      <label>Net amount (Rs)<input type="number" step="0.01" name="amount" required></label>
+      <button>Save</button>
+    </form>
+  </div>
+</div>
+
+{% if realized %}
+<div class="card" style="margin-top:16px;">
+  <h2>Realized trades</h2>
+  <div class="tbl-wrap"><table>
+    <tr><th>Date</th><th>Scrip</th><th class="n">Qty</th><th class="n">Net proceeds</th><th class="n">Cost</th><th class="n">Gain</th><th class="n">CGT</th><th class="n">Net</th></tr>
+    {% for r in realized %}
+    <tr><td>{{ r.date }}</td><td>{{ sym(r.symbol) }}</td><td class="n">{{ r.quantity|num(0) }}</td><td class="n">{{ r.proceeds|money }}</td><td class="n">{{ r.cost|money }}</td>
+      <td class="n {{ 'up' if r.gain >= 0 else 'down' }}">{{ r.gain|money }}</td><td class="n">{{ r.tax|money }}</td><td class="n {{ 'up' if r.net >= 0 else 'down' }}">{{ r.net|money }}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:16px;">
+  <h2>All transactions</h2>
+  <div class="tbl-wrap"><table>
+    <tr><th>Date</th><th>Scrip</th><th>Type</th><th class="n">Qty</th><th class="n">Price</th><th>Note</th><th></th></tr>
+    {% for t in txns %}
+    <tr><td>{{ t.date }}</td><td>{{ sym(t.symbol) }}</td><td>{{ t.type }}</td><td class="n">{{ t.quantity|num(0) }}</td><td class="n">{{ t.price|money }}</td>
+      <td class="note">{{ t.note or '' }}</td>
+      <td><form class="inline" method="post" action="/portfolio/txn/{{ t.id }}/delete" onsubmit="return confirm('Delete this transaction?')"><button class="danger">×</button></form></td></tr>
+    {% else %}<tr><td colspan="7" class="muted">No transactions.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

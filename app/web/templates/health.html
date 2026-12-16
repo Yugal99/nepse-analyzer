@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Scraper health</h1>
+<p class="sub">Latest price date in database: <b>{{ last_price_date or 'none' }}</b>. A source failing 3 runs in a row triggers an email.</p>
+<div class="card"><table>
+  <tr><th>Source</th><th>Last success</th><th>Recent runs (newest first)</th><th>Last error</th></tr>
+  {% for r in rows %}
+  <tr><td><b>{{ r.source }}</b></td><td>{{ r.last_ok.strftime('%Y-%m-%d %H:%M') if r.last_ok else 'never' }}</td>
+    <td>{% for run in r.runs %}<span title="{{ run.started_at }} · {{ run.items }} items · {{ run.duration_ms }} ms" class="{{ 'up' if run.ok else 'down' }}">●</span>{% endfor %}</td>
+    <td class="note">{% set bad = r.runs|rejectattr('ok')|list %}{{ (bad[0].error or '')[:160] if bad else '' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">No runs yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

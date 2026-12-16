@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sym %}
+{% block content %}
+<h1>News</h1>
+<p class="sub">Each article is scored once by Claude for sentiment (−1…+1) and impact (0…1). High-impact news about your holdings or watchlist is emailed.</p>
+<div class="card"><div class="tbl-wrap"><table>
+  <tr><th>Date</th><th>Headline</th><th class="n">Sentiment</th><th class="n">Impact</th><th>Scrips</th></tr>
+  {% for n in items %}
+  <tr><td style="white-space:nowrap;">{{ n.published_at or '' }}</td>
+    <td><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.title }}</a>{% if n.summary %}<div class="note">{{ n.summary }}</div>{% endif %}</td>
+    <td class="n">{% if n.analyzed %}<span class="{{ 'up' if n.sentiment > 0 else 'down' if n.sentiment < 0 }}">{{ '%+.2f'|format(n.sentiment) }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="n">{{ '%.1f'|format(n.impact) if n.analyzed else '—' }}</td>
+    <td>{% for s in n.symbols or [] %}{{ sym(s) }} {% endfor %}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No news yet.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

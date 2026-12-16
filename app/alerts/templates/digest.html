@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block body %}
+<h3 style="margin:0 0 8px 0;font-size:15px;">Market</h3>
+<table width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:13px;">
+  {% for i in indices %}
+  <tr style="border-bottom:1px solid #eaecef;"><td>{{ i.name }}</td><td align="right"><b>{{ i.value|num }}</b></td>
+    <td align="right" style="color:{{ '#1a7f37' if (i.change_pct or 0) > 0 else '#cf222e' if (i.change_pct or 0) < 0 else '#57606a' }};">{{ i.change_pct|pct }}</td></tr>
+  {% endfor %}
+</table>
+{% if breadth %}<p style="font-size:12px;color:#57606a;">Advances {{ breadth.advances }} · Declines {{ breadth.declines }} · Unchanged {{ breadth.unchanged }}</p>{% endif %}
+
+{% if gainers %}
+<table width="100%" cellpadding="0" cellspacing="0"><tr>
+<td width="50%" style="vertical-align:top;padding-right:8px;">
+  <b style="font-size:13px;color:#1a7f37;">Top gainers</b>
+  {% for g in gainers %}<div style="font-size:12px;">{{ g.symbol }} {{ g.close|num }} <span style="color:#1a7f37;">{{ g.chg_pct|pct }}</span></div>{% endfor %}
+</td><td width="50%" style="vertical-align:top;">
+  <b style="font-size:13px;color:#cf222e;">Top losers</b>
+  {% for g in losers %}<div style="font-size:12px;">{{ g.symbol }} {{ g.close|num }} <span style="color:#cf222e;">{{ g.chg_pct|pct }}</span></div>{% endfor %}
+</td></tr></table>
+{% endif %}
+
+{% if portfolio %}
+<h3 style="margin:18px 0 8px 0;font-size:15px;">Your portfolio</h3>
+<p style="font-size:13px;margin:0 0 6px 0;">Value <b>{{ portfolio.market_value|money }}</b> · Invested {{ portfolio.invested|money }} ·
+  Unrealized <b style="color:{{ '#1a7f37' if portfolio.unrealized >= 0 else '#cf222e' }};">{{ portfolio.unrealized|money }} ({{ portfolio.unrealized_pct|pct }})</b></p>
+<table width="100%" cellpadding="5" cellspacing="0" style="border-collapse:collapse;font-size:12px;">
+  <tr style="background:#f6f8fa;"><th align="left">Scrip</th><th align="right">Qty</th><th align="right">WACC</th><th align="right">LTP</th><th align="right">P&amp;L %</th><th align="left">Signal</th></tr>
+  {% for p in held %}
+  {% set g = sig_by_sym.get(p.symbol) %}
+  <tr style="border-bottom:1px solid #eaecef;"><td>{{ p.symbol }}</td><td align="right">{{ p.quantity|num(0) }}</td><td align="right">{{ p.wacc|num }}</td>
+    <td align="right">{{ p.ltp|num }}</td><td align="right" style="color:{{ '#1a7f37' if (p.unrealized_pct or 0) >= 0 else '#cf222e' }};">{{ p.unrealized_pct|pct }}</td>
+    <td>{% if g %}<b>{{ g.action }}</b> ({{ g.score|num(0) }}){% else %}—{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if buys or sells %}
+<h3 style="margin:18px 0 8px 0;font-size:15px;">Strongest signals (liquid scrips)</h3>
+{% for g in buys %}<div style="font-size:12px;margin-bottom:4px;"><b style="color:#1a7f37;">BUY {{ g.symbol }}</b> ({{ g.score|num(0) }}) @ {{ g.close|num }} — {{ g.reasons[:3]|join('; ') }}</div>{% endfor %}
+{% for g in sells %}<div style="font-size:12px;margin-bottom:4px;"><b style="color:#cf222e;">SELL {{ g.symbol }}</b> ({{ g.score|num(0) }}) @ {{ g.close|num }} — {{ g.reasons[:3]|join('; ') }}</div>{% endfor %}
+{% endif %}
+
+{% if open_issues %}
+<h3 style="margin:18px 0 8px 0;font-size:15px;">Open &amp; upcoming issues</h3>
+{% for e in open_issues %}<div style="font-size:12px;margin-bottom:4px;"><b>{{ e.type.replace('_',' ') }}</b> {{ e.symbol }} — {{ e.company }} · {{ e.open_date or '?' }} → {{ e.close_date or '?' }} ({{ e.status }})</div>{% endfor %}
+{% endif %}
+
+{% if news %}
+<h3 style="margin:18px 0 8px 0;font-size:15px;">Notable news</h3>
+{% for n in news %}<div style="font-size:12px;margin-bottom:6px;"><a href="{{ n.url }}" style="color:#0969da;">{{ n.title }}</a>
+  <span style="color:#57606a;">({{ '%+.2f'|format(n.sentiment or 0) }}{% if n.symbols %}, {{ n.symbols|join(', ') }}{% endif %})</span>{% if n.summary %}<br>{{ n.summary }}{% endif %}</div>{% endfor %}
+{% endif %}
+{% endblock %}

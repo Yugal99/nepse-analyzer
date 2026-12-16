@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block body %}
+{% for line in lines %}<p style="margin:0 0 8px 0;">{{ line }}</p>{% endfor %}
+{% if pre %}<pre style="background:#f6f8fa;padding:10px;border-radius:6px;font-size:11px;white-space:pre-wrap;">{{ pre }}</pre>{% endif %}
+{% endblock %}

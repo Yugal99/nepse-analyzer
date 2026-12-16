@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import signal_rows %}
+{% block content %}
+<h1>Signals</h1>
+<p class="sub">{{ day or 'No data' }} · liquid scrips only · <span class="tabs">
+  {% for a in ['BUY','SELL','HOLD','ALL'] %}<a href="/signals?action={{ a }}" class="{{ 'active' if action == a }}">{{ a }}</a>{% endfor %}</span></p>
+<div class="card">{{ signal_rows(sigs) }}</div>
+<p class="note">Score = sum of rule components (trend, EMA cross, RSI, MACD, volume, OBV, Bollinger squeeze, market regime, news sentiment), clipped to ±100.
+In a falling market the score is capped at 40, so no BUY is issued. Open a symbol to see its backtest.</p>
+{% endblock %}

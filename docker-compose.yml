@@ -1,0 +1,77 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nepse
+      POSTGRES_USER: nepse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nepse -d nepse"]
+      interval: 10s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nepse:${POSTGRES_PASSWORD}@db:5432/nepse
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - appdata:/app/data
+    expose: ["8000"]
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nepse:${POSTGRES_PASSWORD}@db:5432/nepse
+    command: ["python", "-m", "app.jobs", "--schedule"]
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - appdata:/app/data
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      DASHBOARD_USER: ${DASHBOARD_USER:-admin}
+      DASHBOARD_PASS_HASH: "${DASHBOARD_PASS_HASH:?set DASHBOARD_PASS_HASH in .env - see .env.example}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web]
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+    # Nightly gzip dump at ~02:00 NPT, keep 14 days. Sync ./backups off the server (rclone/rsync).
+    entrypoint: >
+      sh -c 'while true; do
+        now=$$(TZ=Asia/Kathmandu date +%H%M);
+        if [ "$$now" = "0200" ]; then
+          pg_dump -h db -U nepse nepse | gzip > /backups/nepse-$$(date +%F).sql.gz;
+          find /backups -name "*.sql.gz" -mtime +14 -delete;
+          sleep 61;
+        fi;
+        sleep 30;
+      done'
+
+volumes:
+  pgdata:
+  appdata:
+  caddy_data:

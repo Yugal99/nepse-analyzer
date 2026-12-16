@@ -1,0 +1,1 @@
+{% if res %}<div class="results">{% for r in res %}<a href="/stock/{{ r.symbol }}"><b>{{ r.symbol }}</b> <span class="muted">{{ r.name }}</span></a>{% endfor %}</div>{% endif %}

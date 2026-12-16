@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block body %}
+{% if intro %}<p>{{ intro }}</p>{% endif %}
+{% for sig in signals %}
+<div style="border:1px solid #eaecef;border-left:4px solid {{ '#1a7f37' if sig.action == 'BUY' else '#cf222e' if sig.action == 'SELL' else '#8c959f' }};border-radius:6px;padding:10px 14px;margin-bottom:10px;">
+  <div style="font-size:15px;"><strong>{{ sig.action }} · {{ sig.symbol }}</strong>
+    <span style="color:#57606a;">score {{ sig.score|num(0) }} · close {{ sig.close|money }}{% if sig.held %} · <b style="color:#b35900;">you hold {{ sig.held|num(0) }}</b>{% endif %}</span></div>
+  <div style="font-size:12px;color:#57606a;margin:4px 0;">
+    {% if sig.stop_loss %}Stop ≈ {{ sig.stop_loss|money }}{% endif %}{% if sig.target %} · Target ≈ {{ sig.target|money }}{% endif %}
+    {% if sig.note %} · {{ sig.note }}{% endif %}
+  </div>
+  <ul style="margin:4px 0 0 18px;padding:0;font-size:13px;">
+    {% for r in sig.reasons %}<li>{{ r }}</li>{% endfor %}
+  </ul>
+</div>
+{% endfor %}
+{% endblock %}

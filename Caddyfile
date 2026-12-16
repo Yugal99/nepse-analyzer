@@ -1,0 +1,8 @@
+# HTTPS is automatic when DOMAIN is a real domain pointing at this server.
+{$DOMAIN} {
+	encode gzip
+	basic_auth {
+		{$DASHBOARD_USER} {$DASHBOARD_PASS_HASH}
+	}
+	reverse_proxy web:8000
+}

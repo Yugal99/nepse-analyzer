@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sym %}
+{% block content %}
+<h1>IPO, right shares &amp; corporate actions</h1>
+<p class="sub">Issues from ShareSansar, announcements from MeroLagani. Email alerts go out for new/opening issues, closing reminders, and bonus/dividend news.</p>
+<div class="card">
+  <h2>Share issues</h2>
+  <div class="tbl-wrap"><table>
+    <tr><th>Type</th><th>Symbol</th><th>Company</th><th class="n">Units</th><th class="n">Price</th><th>Opens</th><th>Closes</th><th>Status</th><th>Manager</th></tr>
+    {% for e in issues %}
+    <tr><td><span class="pill {{ e.type }}">{{ e.type.replace('_',' ') }}</span></td><td>{{ e.symbol or '' }}</td>
+      <td>{% if e.source_url %}<a href="{{ e.source_url }}" target="_blank" rel="noopener">{{ e.company }}</a>{% else %}{{ e.company }}{% endif %}{% if e.ratio %} <span class="note">({{ e.ratio }})</span>{% endif %}</td>
+      <td class="n">{{ e.units|num(0) }}</td><td class="n">{{ e.price|num(0) }}</td>
+      <td>{{ e.open_date or '—' }}</td><td>{{ e.close_date or '—' }}</td>
+      <td><span class="pill {{ e.status }}">{{ (e.status or '').replace('_',' ') }}</span></td><td class="note">{{ e.issue_manager or '' }}</td></tr>
+    {% else %}<tr><td colspan="9" class="muted">No data yet — the issues job runs every 30 minutes.</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="card" style="margin-top:16px;">
+  <h2>Announcements</h2>
+  <div class="tbl-wrap"><table>
+    <tr><th>Date</th><th>Type</th><th>Symbol</th><th>Announcement</th><th class="n">Bonus</th><th class="n">Cash</th></tr>
+    {% for e in anns %}
+    <tr><td style="white-space:nowrap;">{{ e.announced_on or '' }}</td><td><span class="pill {{ e.type }}">{{ e.type.replace('_',' ') }}</span></td>
+      <td>{% if e.symbol %}{{ sym(e.symbol) }}{% endif %}</td>
+      <td><a href="{{ e.source_url }}" target="_blank" rel="noopener">{{ e.title }}</a></td>
+      <td class="n">{{ (e.bonus_pct|string + '%') if e.bonus_pct else '' }}</td><td class="n">{{ (e.cash_pct|string + '%') if e.cash_pct else '' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No announcements yet.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

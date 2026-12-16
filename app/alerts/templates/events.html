@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block body %}
+{% if intro %}<p>{{ intro }}</p>{% endif %}
+<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;font-size:13px;">
+  {% for e in events %}
+  <tr style="border-bottom:1px solid #eaecef;">
+    <td style="vertical-align:top;width:90px;">
+      <span style="display:inline-block;padding:2px 8px;border-radius:10px;background:{{ {'IPO':'#d1f0dd','FPO':'#d1f0dd','RIGHT':'#fff2cc','BONUS':'#dbe9ff','CASH_DIVIDEND':'#dbe9ff','BOOK_CLOSE':'#fde2e1','AGM':'#eee'}.get(e.type, '#eee') }};font-size:11px;font-weight:600;">{{ e.type.replace('_',' ') }}</span>
+      {% if e.held %}<br><span style="font-size:11px;color:#b35900;font-weight:600;">YOU HOLD</span>{% endif %}
+    </td>
+    <td style="vertical-align:top;">
+      <strong>{{ e.symbol or '' }}</strong> {{ e.title }}
+      <div style="color:#57606a;font-size:12px;margin-top:4px;">
+        {% if e.open_date %}Opens <b>{{ e.open_date }}</b>{% endif %}
+        {% if e.close_date %} · Closes <b>{{ e.close_date }}</b>{% endif %}
+        {% if e.status %} · Status: {{ e.status.replace('_',' ') }}{% endif %}
+        {% if e.issue_manager %} · Manager: {{ e.issue_manager }}{% endif %}
+        {% if e.bonus_pct %} · Bonus {{ e.bonus_pct }}%{% endif %}
+        {% if e.cash_pct %} · Cash {{ e.cash_pct }}%{% endif %}
+        {% if e.entitlement %} · Your entitlement ≈ <b>{{ e.entitlement|num(0) }}</b> shares{% endif %}
+      </div>
+      {% if e.source_url %}<a href="{{ e.source_url }}" style="font-size:12px;color:#0969da;">Source</a>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% if footer %}<p style="color:#57606a;font-size:12px;">{{ footer }}</p>{% endif %}
+{% endblock %}

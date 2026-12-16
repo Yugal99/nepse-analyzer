@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chg %}
+{% block title %}{{ sec.symbol }} · {{ site_title }}{% endblock %}
+{% block head %}<script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>{% endblock %}
+{% block content %}
+<h1>{{ sec.symbol }} <span class="muted" style="font-weight:400;font-size:16px;">{{ sec.name }}</span></h1>
+<p class="sub">{% if last %}Close <b>{{ last.close|money }}</b> on {{ last.date }} · Volume {{ last.volume|num(0) }} · Turnover Rs {{ last.turnover|num(0) }}{% endif %}
+  {% if sec.sector %} · {{ sec.sector }}{% endif %}</p>
+
+<div class="grid g3">
+  <div class="card">
+    <h2>Signal {% if sig %}<span class="muted" style="font-weight:400;">({{ sig.date }})</span>{% endif %}</h2>
+    {% if sig %}
+      <div style="font-size:26px;"><span class="pill {{ sig.action }}" style="font-size:16px;">{{ sig.action }}</span>
+        <span class="score {{ 'up' if sig.score > 0 else 'down' if sig.score < 0 }}">{{ sig.score|num(0) }}</span>
+        <span class="note">/ ±100 (BUY ≥ {{ buy_th }}, SELL ≤ {{ sell_th }})</span></div>
+      <div class="note">ATR stop ≈ {{ sig.stop_loss|money }} · target ≈ {{ sig.target|money }}</div>
+      <ul class="reasons">{% for r in sig.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">Not scored (needs 60+ sessions of history and Rs 10 lakh+ average turnover).</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Backtest (this scrip, same rules)</h2>
+    {% if bt and bt.trades %}
+      <table>
+        <tr><td>Trades</td><td class="n">{{ bt.trades }}</td></tr>
+        <tr><td>Win rate</td><td class="n">{{ '%.0f'|format(bt.win_rate*100) }}%</td></tr>
+        <tr><td>Avg return / trade (net of costs)</td><td class="n {{ 'up' if bt.avg_ret > 0 else 'down' }}">{{ '%+.2f'|format(bt.avg_ret*100) }}%</td></tr>
+        <tr><td>Compounded</td><td class="n {{ 'up' if bt.total_ret > 0 else 'down' }}">{{ '%+.1f'|format(bt.total_ret*100) }}%</td></tr>
+        <tr><td>Avg holding (sessions)</td><td class="n">{{ bt.avg_bars|num(1) }}</td></tr>
+      </table>
+      <p class="note">Small samples are noisy — treat fewer than ~10 trades as anecdotal.</p>
+    {% elif bt %}<p class="muted">No BUY signals fired in the available history.</p>
+    {% else %}<p class="muted">Not enough history.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Your position &amp; watch</h2>
+    {% if pos %}
+      <table>
+        <tr><td>Quantity</td><td class="n">{{ pos.quantity|num(0) }}</td></tr>
+        <tr><td>WACC</td><td class="n">{{ pos.wacc|money }}</td></tr>
+        <tr><td>Unrealized</td><td class="n {{ 'up' if (pos.unrealized or 0) >= 0 else 'down' }}">{{ pos.unrealized|money }} ({{ pos.unrealized_pct|pct }})</td></tr>
+        <tr><td>Held since</td><td class="n">{{ pos.first_acquired }}</td></tr>
+      </table>
+    {% else %}<p class="muted">Not held.</p>{% endif %}
+    <form class="row" method="post" action="/watchlist" style="margin-top:10px;">
+      <input type="hidden" name="symbol" value="{{ sec.symbol }}">
+      <label>Target<input type="number" step="0.01" name="target_price" value="{{ watch.target_price if watch and watch.target_price else '' }}"></label>
+      <label>Stop<input type="number" step="0.01" name="stop_price" value="{{ watch.stop_price if watch and watch.stop_price else '' }}"></label>
+      <button>{{ 'Update watch' if watch else 'Watch' }}</button>
+    </form>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px;"><div id="chart"></div>
+  <p class="note">Candles with 50-day (orange) and 200-day (purple) averages.</p></div>
+
+<div class="grid g2" style="margin-top:16px;">
+  <div class="card">
+    <h2>Which rules worked here? <span class="note">(avg 10-session forward return)</span></h2>
+    <div class="tbl-wrap"><table>
+      <tr><th>Rule</th><th class="n">Bullish n</th><th class="n">→ fwd</th><th class="n">Bearish n</th><th class="n">→ fwd</th></tr>
+      {% for r in edge %}
+      <tr><td>{{ r.rule }}</td>
+        <td class="n">{{ r.bull_n }}</td><td class="n">{% if r.bull_fwd == r.bull_fwd %}<span class="{{ 'up' if r.bull_fwd > r.base_fwd else 'down' }}">{{ '%+.2f'|format(r.bull_fwd*100) }}%</span>{% else %}—{% endif %}</td>
+        <td class="n">{{ r.bear_n }}</td><td class="n">{% if r.bear_fwd == r.bear_fwd %}<span class="{{ 'up' if r.bear_fwd < r.base_fwd else 'down' }}">{{ '%+.2f'|format(r.bear_fwd*100) }}%</span>{% else %}—{% endif %}</td></tr>
+      {% endfor %}
+    </table></div>
+    <p class="note">Green = the rule pointed the right way versus the scrip's average 10-day return.</p>
+  </div>
+  <div class="card">
+    <h2>Recent backtest trades</h2>
+    <table>
+      <tr><th>Entry</th><th>Exit</th><th class="n">In</th><th class="n">Out</th><th class="n">Net</th><th>Exit reason</th></tr>
+      {% for t in trades %}
+      <tr><td>{{ t.entry_date.date() }}</td><td>{{ t.exit_date.date() }}</td><td class="n">{{ t.entry|num }}</td><td class="n">{{ t.exit|num }}</td>
+        <td class="n {{ 'up' if t.ret > 0 else 'down' }}">{{ '%+.1f'|format(t.ret*100) }}%</td><td>{{ t.reason.replace('_',' ') }}</td></tr>
+      {% else %}<tr><td colspan="6" class="muted">None.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:16px;">
+  <div class="card"><h2>Announcements</h2>
+    <table>{% for e in events %}<tr><td><span class="pill {{ e.type }}">{{ e.type.replace('_',' ') }}</span></td>
+      <td>{% if e.source_url %}<a href="{{ e.source_url }}" target="_blank" rel="noopener">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}
+      <div class="note">{{ e.announced_on or e.open_date or '' }}</div></td></tr>
+    {% else %}<tr><td class="muted">None recorded.</td></tr>{% endfor %}</table>
+  </div>
+  <div class="card"><h2>News</h2>
+    <table>{% for n in news %}<tr><td><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.title }}</a>
+      <div class="note">{{ n.published_at }} · <span class="{{ 'up' if (n.sentiment or 0) > 0 else 'down' if (n.sentiment or 0) < 0 }}">{{ '%+.2f'|format(n.sentiment or 0) }}</span> · {{ n.summary or '' }}</div></td></tr>
+    {% else %}<tr><td class="muted">No tagged news.</td></tr>{% endfor %}</table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const el = document.getElementById('chart');
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const chart = LightweightCharts.createChart(el, {
+    autoSize: true,
+    layout: { background: { color: 'transparent' }, textColor: dark ? '#c9d1d9' : '#333' },
+    grid: { vertLines: { color: dark ? '#222' : '#eee' }, horzLines: { color: dark ? '#222' : '#eee' } },
+    rightPriceScale: { scaleMargins: { top: 0.05, bottom: 0.25 } },
+  });
+  const data = await (await fetch('/api/prices/{{ sec.symbol }}')).json();
+  const candles = chart.addCandlestickSeries({ upColor: '#1a7f37', downColor: '#cf222e', borderVisible: false,
+                                              wickUpColor: '#1a7f37', wickDownColor: '#cf222e' });
+  candles.setData(data.candles);
+  chart.addLineSeries({ color: '#e36209', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }).setData(data.sma50);
+  chart.addLineSeries({ color: '#8250df', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }).setData(data.sma200);
+  const vol = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, color: '#8c959f88' });
+  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  vol.setData(data.volume);
+  chart.timeScale().fitContent();
+})();
+</script>
+{% endblock %}

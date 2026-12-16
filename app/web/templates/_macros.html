@@ -1,0 +1,24 @@
+{% macro chg(v) -%}
+<span class="{{ 'up' if (v or 0) > 0 else 'down' if (v or 0) < 0 else 'muted' }}">{{ v|pct }}</span>
+{%- endmacro %}
+
+{% macro sym(s) -%}<a href="/stock/{{ s }}"><b>{{ s }}</b></a>{%- endmacro %}
+
+{% macro signal_rows(sigs, show_reasons=true) %}
+<div class="tbl-wrap"><table>
+  <tr><th>Symbol</th><th>Action</th><th class="n">Score</th><th class="n">Close</th><th class="n">Stop</th><th class="n">Target</th>{% if show_reasons %}<th>Why</th>{% endif %}</tr>
+  {% for g in sigs %}
+  <tr>
+    <td>{{ sym(g.symbol) }}</td>
+    <td><span class="pill {{ g.action }}">{{ g.action }}</span></td>
+    <td class="n score {{ 'up' if g.score > 0 else 'down' if g.score < 0 }}">{{ g.score|num(0) }}</td>
+    <td class="n">{{ g.close|money }}</td>
+    <td class="n">{{ g.stop_loss|money }}</td>
+    <td class="n">{{ g.target|money }}</td>
+    {% if show_reasons %}<td class="note">{{ g.reasons[:4]|join(' · ') }}</td>{% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">No signals.</td></tr>
+  {% endfor %}
+</table></div>
+{% endmacro %}
